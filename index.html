@@ -317,6 +317,7 @@ function show(v){document.querySelectorAll('.tabs button').forEach(b=>b.setAttri
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.v));
 document.querySelector('.wrap').append($('v-rx'));chips();estimate();
 grid();cmdRows();if(code)setCode(code).catch(()=>{});else{paint();led('','Empareja el móvil en Ajustes')}
+show('fob');
 }
 </script>
 <script>
