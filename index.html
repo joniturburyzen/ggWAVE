@@ -32,7 +32,7 @@ button{min-height:44px;border-radius:12px;border:0;cursor:pointer;font-weight:60
 <body>
 
 <style>
-.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;background:var(--line);padding:4px;border-radius:14px}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--line);padding:4px;border-radius:14px}
 .tabs button{background:transparent;color:var(--mut);font-size:15px;min-height:40px;border-radius:10px}
 .tabs button[aria-selected=true]{background:var(--fob);color:var(--on)}
 header{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
@@ -43,9 +43,8 @@ header h1{font-size:28px;line-height:1.05;margin:0;letter-spacing:-.01em}
 <div class="wrap">
 <header><h1>Susurro</h1><span class="pill" id="pair">Sin emparejar</span></header>
 <nav class="tabs" role="tablist">
-  <button role="tab" data-v="tx" aria-selected="true">Escribir</button>
-  <button role="tab" data-v="fob" aria-selected="false">Comandos</button>
-  <button role="tab" data-v="calc" aria-selected="false">Disfraz</button>
+  <button role="tab" data-v="fob" aria-selected="true">Comandos</button>
+  <button role="tab" data-v="tx" aria-selected="false">Escribir</button>
   <button role="tab" data-v="foto" aria-selected="false">Foto</button>
   <button role="tab" data-v="cfg" aria-selected="false">Ajustes</button>
 </nav>
@@ -82,11 +81,10 @@ header h1{font-size:28px;line-height:1.05;margin:0;letter-spacing:-.01em}
 .lbl{font-size:13px;color:#8d939c;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .lbl button{background:transparent;color:#cfd2d6;min-height:36px;padding:0 4px;font-size:14px}
 </style>
-<section id="v-tx" class="fob" aria-label="Escribir">
+<section id="v-tx" class="fob" hidden aria-label="Escribir">
   <div class="led"><i></i><span class="ledt">Listo</span></div>
-  <textarea id="txt" maxlength="400" placeholder="Escribe una palabra, una frase o un comando…" aria-label="Texto a enviar"></textarea>
+  <textarea id="txt" maxlength="400" placeholder="Escribe el texto que quieres insertar donde esté el cursor…" aria-label="Texto a insertar"></textarea>
   <div class="txrow">
-    <label class="sw"><input type="checkbox" id="auto" checked> Ejecutar si es un comando</label>
     <span class="est" id="est"></span>
   </div>
   <div class="txrow">
@@ -97,23 +95,12 @@ header h1{font-size:28px;line-height:1.05;margin:0;letter-spacing:-.01em}
   <div class="chips" id="chips"></div>
 </section>
 
-<section id="v-fob" class="fob" hidden aria-label="Comandos">
+<section id="v-fob" class="fob" aria-label="Comandos">
   <div class="led"><i></i><span class="ledt">Listo</span></div>
   <div class="argrow" id="argrow" hidden><input id="arg" aria-label="Texto para la acción" maxlength="80"><button id="argGo">Enviar</button><button id="argX" style="background:transparent;color:#9aa0aa;padding:0 8px" aria-label="Cancelar">✕</button></div>
   <div class="grid" id="grid"></div>
 </section>
 
-<style>
-.calc{background:#000;color:#fff;border-radius:28px;padding:16px;display:flex;flex-direction:column;gap:10px;user-select:none}
-.disp{font:300 clamp(48px,16vw,76px)/1 system-ui,-apple-system,sans-serif;text-align:right;padding:28px 8px 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.keys button{aspect-ratio:1;border-radius:50%;font-size:clamp(22px,7vw,30px);font-weight:500;background:#333;color:#fff}
-.keys .fn{background:#a5a5a5;color:#000}.keys .op{background:#ff9f0a}.keys .z{grid-column:span 2;aspect-ratio:auto;border-radius:99px;text-align:left;padding-left:9%}
-</style>
-<section id="v-calc" class="calc" hidden aria-label="Calculadora">
-  <div class="disp" id="disp">0</div>
-  <div class="keys" id="keys"></div>
-</section>
 
 <style>
 .card{background:light-dark(#fff,#1a1c1f);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
@@ -258,20 +245,20 @@ async function sendMany(list,label,quiet){
   busy=false;$('sendTxt').disabled=false;if(quiet)setTimeout(()=>led('',''),400);
 }
 const send=(text,quiet)=>sendMany([text],text.split(':')[0],quiet);
-/* texto libre: «>texto» deja que el PC decida (comando o escribir); largo o sin ejecutar → trozos «escribir:» */
-function pack(t,auto){const B=x=>te.encode(x).length;if(auto&&B('>'+t)<=88)return['>'+t];
+/* Escribir: siempre envía como «escribir:» — el PC lo tipea en el cursor activo */
+function pack(t){const B=x=>te.encode(x).length;
   const out=[];let cur='';for(const ch of t){if(B('escribir:'+cur+ch)>88){out.push('escribir:'+cur);cur=''}cur+=ch}if(cur)out.push('escribir:'+cur);return out}
 const BPS={AUDIBLE_FASTEST:27,AUDIBLE_FAST:15,ULTRASOUND_FASTEST:27,ULTRASOUND_FAST:15,DT_FASTEST:8.5,DT_FAST:5.4};
 function estimate(){const t=$('txt').value;if(!t.trim()){$('est').textContent='';return}
-  const list=pack(t,$('auto').checked),secs=list.reduce((s,m)=>s+(1+Math.ceil((14+te.encode(m).length)*4/3))/(BPS[$('proto').value]||10)+.6,0)*($('twice').checked?2:1);
+  const list=pack(t),secs=list.reduce((s,m)=>s+(1+Math.ceil((14+te.encode(m).length)*4/3))/(BPS[$('proto').value]||10)+.6,0)*($('twice').checked?2:1);
   $('est').textContent=`≈ ${Math.max(1,Math.round(secs))} s`+(list.length>1?` · ${list.length} trozos`:'')}
-function sendText(t){t=t.replace(/\s+$/,'');if(!t.trim())return;sendMany(pack(t,$('auto').checked),t.length>24?t.slice(0,24)+'…':t)}
+function sendText(t){t=t.replace(/\s+$/,'');if(!t.trim())return;sendMany(pack(t),t.length>24?t.slice(0,24)+'…':t)}
 let saved=store.get('saved',['musica','Estoy en una reunión, te escribo luego','bloquear']);
 function chips(){$('chips').innerHTML='';saved.forEach((t,i)=>{const c=document.createElement('span');c.className='chip';c.innerHTML='<button></button><button class="x" aria-label="Quitar">✕</button>';
   c.firstChild.textContent=t;c.firstChild.title=t;c.firstChild.onclick=()=>sendText(t);c.lastChild.onclick=()=>{saved.splice(i,1);store.set('saved',saved);chips()};$('chips').append(c)})}
 $('sendTxt').onclick=()=>sendText($('txt').value);
 $('saveTxt').onclick=()=>{const t=$('txt').value.trim();if(!t||saved.includes(t))return;saved.unshift(t);store.set('saved',saved);chips()};
-['txt','auto'].forEach(i=>$(i).addEventListener('input',estimate));['proto','twice'].forEach(i=>$(i).addEventListener('change',estimate));
+$('txt').addEventListener('input',estimate);['proto','twice'].forEach(i=>$(i).addEventListener('change',estimate));
 /* dictado: capacidad de Claude si existe; si no, el reconocimiento del navegador */
 let dict=null,srec=null;const SRc=window.SpeechRecognition||window.webkitSpeechRecognition;
 function addDict(t){const x=$('txt');x.value=(x.value.trim()+' '+t).trim();estimate()}
@@ -293,22 +280,6 @@ $('argGo').onclick=()=>{if(!pending)return;const v=$('arg').value.trim();if(!v)r
 $('arg').onkeydown=e=>{if(e.key==='Enter')$('argGo').click()};
 $('argX').onclick=()=>{$('argrow').hidden=true;pending=null};
 
-/* ---------- calculadora (disfraz) ---------- */
-const K=[['AC','fn'],['±','fn'],['%','fn'],['÷','op'],['7'],['8'],['9'],['×','op'],['4'],['5'],['6'],['−','op'],['1'],['2'],['3'],['+','op'],['0','z'],[','],['=','op']];
-let expr='',shown='0';
-$('keys').innerHTML=K.map(([k,c])=>`<button class="${c||''}" data-k="${k}">${k}</button>`).join('');
-function evalExpr(s){const t=s.replace(/,/g,'.').match(/\d*\.?\d+|[+\-×÷]/g)||[];if(t[0]==='-')t.unshift('0');let v=[],o=[];const pr={'+':1,'-':1,'×':2,'÷':2};
-  const ap=()=>{const b=v.pop(),a=v.pop(),op=o.pop();v.push(op==='+'?a+b:op==='-'?a-b:op==='×'?a*b:a/b)};
-  for(const x of t){if(x in pr){while(o.length&&pr[o.at(-1)]>=pr[x])ap();o.push(x)}else v.push(parseFloat(x))}while(o.length&&v.length>1)ap();return v[0]??0}
-function fmt(n){if(!isFinite(n))return 'Error';const s=String(+n.toPrecision(10));return s.replace('.',',')}
-$('keys').onclick=e=>{const k=e.target.dataset?.k;if(!k)return;
-  if(k==='AC'){expr='';shown='0'}
-  else if(k==='='){const hit=cmds.find(c=>c.code&&!c.arg&&c.code===expr);if(hit){send(hit.id,true);shown=expr;expr=''}else{shown=fmt(evalExpr(expr.replace(/−/g,'-')));expr=shown==='Error'?'':shown}}
-  else if(k==='±'){expr=expr.startsWith('-')?expr.slice(1):'-'+expr;shown=expr||'0'}
-  else if(k==='%'){shown=fmt(evalExpr(expr.replace(/−/g,'-'))/100);expr=shown}
-  else{const m={'−':'-'};expr+=(m[k]||k);shown=expr.replace(/-/g,'−')}
-  $('disp').textContent=shown};
-let lp;$('disp').onpointerdown=()=>{lp=setTimeout(()=>show('tx'),900)};$('disp').onpointerup=$('disp').onpointerleave=()=>clearTimeout(lp);
 
 /* ---------- recibir ---------- */
 let rxOn=false;
@@ -339,10 +310,10 @@ $('codeSave').onclick=async()=>{try{await setCode($('code').value.trim());$('cod
 $('codeDel').onclick=()=>{setCode('');$('codeSt').textContent='Código borrado de este navegador.'};
 
 function show(v){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
-  ['tx','fob','calc','foto','cfg'].forEach(x=>{$('v-'+x).hidden=x!==v});$('v-rx').hidden=v!=='cfg';document.querySelector('.tabs').hidden=v==='calc';document.querySelector('header').hidden=v==='calc';if(v==='calc')actx()}
+  ['tx','fob','foto','cfg'].forEach(x=>{$('v-'+x).hidden=x!==v});$('v-rx').hidden=v!=='cfg'}
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.v));
 document.querySelector('.wrap').append($('v-rx'));chips();estimate();
-grid();cmdRows();if(code)setCode(code).catch(()=>{});else{paint();led('','Empareja el móvil en Ajustes')}
+grid();cmdRows();show('fob');if(code)setCode(code).catch(()=>{});else{paint();led('','Empareja el móvil en Ajustes')}
 
 /* ---------- FOTO: encoder / decoder ---------- */
 (function(){
