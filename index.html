@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Susurro</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1d2024">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Susurro">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+/* VOICE: discreto, rápido, sin dudas · IDEA: el mando de un garaje en el bolsillo
+   PICTURE: la carcasa grafito con botones grandes; en disfraz, una calculadora corriente
+   COLOUR: piedra clara alrededor, carcasa grafito, coral solo para emergencia · TYPE: system-ui
+   LAYOUT: una columna estrecha pensada para el pulgar */
+:root{color-scheme:light dark;--bg:light-dark(#eceae6,#0f1012);--fob:#1d2024;--fob2:#2a2e34;--on:#f2f1ee;--ink:light-dark(#16181b,#ecedef);--mut:light-dark(#5d626b,#9aa0aa);--line:light-dark(#d7d4ce,#2b2e33);--hot:#ff5a36;--ok:light-dark(#1f7a4d,#5fd49a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:12px;border:0;cursor:pointer;font-weight:600}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.wrap{max-width:460px;margin:0 auto;padding:16px 14px 40px;display:flex;flex-direction:column;gap:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--line);padding:4px;border-radius:14px}
+.tabs button{background:transparent;color:var(--mut);font-size:15px;min-height:40px;border-radius:10px}
+.tabs button[aria-selected=true]{background:var(--fob);color:var(--on)}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+header h1{font-size:28px;line-height:1.05;margin:0;letter-spacing:-.01em}
+.pill{font-size:13px;padding:3px 10px;border-radius:99px;background:var(--line);color:var(--mut);white-space:nowrap}
+.pill.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+</style>
+<div class="wrap">
+<header><h1>Susurro</h1><span class="pill" id="pair">Sin emparejar</span></header>
+<nav class="tabs" role="tablist">
+  <button role="tab" data-v="tx" aria-selected="true">Escribir</button>
+  <button role="tab" data-v="fob" aria-selected="false">Comandos</button>
+  <button role="tab" data-v="calc" aria-selected="false">Disfraz</button>
+  <button role="tab" data-v="cfg" aria-selected="false">Ajustes</button>
+</nav>
+
+<style>
+.fob{background:var(--fob);color:var(--on);border-radius:28px;padding:18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 18px 40px -18px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.07)}
+.led{display:flex;align-items:center;gap:10px;font-size:14px;color:#b9bcc2;min-height:22px}
+.led i{width:10px;height:10px;border-radius:50%;background:#3a3f46;flex:none;transition:background .15s,box-shadow .15s}
+.led.tx i{background:var(--hot);box-shadow:0 0 12px var(--hot)}.led.ok i{background:#5fd49a}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.grid button{background:var(--fob2);color:var(--on);min-height:72px;padding:10px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 2px 0 #0b0c0e}
+.grid button small{font-weight:400;color:#9aa0aa;font-size:13px;line-height:1.25}
+.grid button:active{transform:translateY(1px)}
+.sos small{color:rgba(255,255,255,.88)!important}
+.sos{background:var(--hot)!important;color:#fff!important;grid-column:1/-1;min-height:64px!important;align-items:center!important}
+.argrow{display:flex;gap:8px}.argrow input{flex:1;min-height:44px;border-radius:10px;border:1px solid #3a3f46;background:#14161a;color:var(--on);padding:0 12px}
+.argrow button{background:var(--on);color:var(--fob);padding:0 16px}
+</style>
+<style>
+.fob textarea{width:100%;min-height:120px;border-radius:14px;border:1px solid #3a3f46;background:#14161a;color:var(--on);padding:12px 14px;font:17px/1.45 system-ui,-apple-system,sans-serif;resize:vertical}
+.fob textarea::placeholder{color:#7d838c}
+.txrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.play{flex:1 1 160px;min-height:60px;background:var(--on);color:var(--fob);font-size:19px;border-radius:16px}
+.play:disabled{opacity:.5}
+.ic{min-height:60px;min-width:60px;background:var(--fob2);color:var(--on);font-size:22px;border-radius:16px}
+.ic[aria-pressed=true]{background:var(--hot);color:#fff}
+.sw{display:flex;align-items:center;gap:10px;font-size:14px;color:#b9bcc2;min-height:44px;cursor:pointer}
+.sw input{width:20px;height:20px;accent-color:var(--hot)}
+.est{font-size:13px;color:#8d939c;margin-left:auto;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:stretch;border-radius:12px;background:var(--fob2);overflow:hidden;max-width:100%}
+.chip button{background:transparent;color:var(--on);min-height:44px;padding:0 12px;font-weight:500;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}
+.chip button.x{color:#7d838c;padding:0 10px;font-weight:400}
+.lbl{font-size:13px;color:#8d939c;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lbl button{background:transparent;color:#cfd2d6;min-height:36px;padding:0 4px;font-size:14px}
+</style>
+<section id="v-tx" class="fob" aria-label="Escribir">
+  <div class="led"><i></i><span class="ledt">Listo</span></div>
+  <textarea id="txt" maxlength="400" placeholder="Escribe una palabra, una frase o un comando…" aria-label="Texto a enviar"></textarea>
+  <div class="txrow">
+    <label class="sw"><input type="checkbox" id="auto" checked> Ejecutar si es un comando</label>
+    <span class="est" id="est"></span>
+  </div>
+  <div class="txrow">
+    <button class="ic" id="dict" hidden aria-pressed="false" aria-label="Dictar">🎙</button>
+    <button class="play" id="sendTxt">▶ Sonar</button>
+  </div>
+  <div class="lbl"><span>Guardados · toca para sonar</span><button id="saveTxt">＋ Guardar el texto</button></div>
+  <div class="chips" id="chips"></div>
+</section>
+
+<section id="v-fob" class="fob" hidden aria-label="Comandos">
+  <div class="led"><i></i><span class="ledt">Listo</span></div>
+  <div class="argrow" id="argrow" hidden><input id="arg" aria-label="Texto para la acción" maxlength="80"><button id="argGo">Enviar</button><button id="argX" style="background:transparent;color:#9aa0aa;padding:0 8px" aria-label="Cancelar">✕</button></div>
+  <div class="grid" id="grid"></div>
+</section>
+
+<style>
+.calc{background:#000;color:#fff;border-radius:28px;padding:16px;display:flex;flex-direction:column;gap:10px;user-select:none}
+.disp{font:300 clamp(48px,16vw,76px)/1 system-ui,-apple-system,sans-serif;text-align:right;padding:28px 8px 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.keys button{aspect-ratio:1;border-radius:50%;font-size:clamp(22px,7vw,30px);font-weight:500;background:#333;color:#fff}
+.keys .fn{background:#a5a5a5;color:#000}.keys .op{background:#ff9f0a}.keys .z{grid-column:span 2;aspect-ratio:auto;border-radius:99px;text-align:left;padding-left:9%}
+</style>
+<section id="v-calc" class="calc" hidden aria-label="Calculadora">
+  <div class="disp" id="disp">0</div>
+  <div class="keys" id="keys"></div>
+</section>
+
+<style>
+.card{background:light-dark(#fff,#1a1c1f);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card h2{font-size:18px;margin:0}.mut{color:var(--mut);font-size:14px;margin:0}
+.btn{background:var(--fob);color:var(--on);padding:0 16px}.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.inp{min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;padding:0 12px;width:100%}
+.msgs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.msgs li{border-left:3px solid var(--ok);padding:2px 0 2px 10px;overflow-wrap:anywhere}.msgs small{display:block;color:var(--mut)}
+.cmd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) 4.2em auto auto;gap:6px;align-items:center}
+.cmd input[type=text]{min-height:40px;border-radius:8px;border:1px solid var(--line);background:transparent;padding:0 8px;width:100%;font-size:15px}
+.cmd label{font-size:13px;color:var(--mut);display:flex;gap:4px;align-items:center}
+.cmd button{min-height:40px;background:transparent;border:1px solid var(--line);padding:0 10px;color:var(--mut)}
+.head{font-size:12px;color:var(--mut)}
+@media(max-width:380px){.cmd{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 3.6em;}.cmd label,.cmd button{grid-column:auto}}
+</style>
+<section id="v-rx" class="card" hidden>
+  <h2>Mensajes del ordenador</h2>
+  <p class="mut" id="rxNote">El PC responde por pitidos cifrados (ping, Claude, avisos). Para escucharlos, esta página necesita el micrófono: en la app instalada funciona; dentro de la app de Claude está bloqueado.</p>
+  <button class="btn" id="rxGo">Escuchar al PC</button>
+  <ul class="msgs" id="rxLog"></ul>
+</section>
+
+<section id="v-cfg" hidden style="display:flex;flex-direction:column;gap:14px">
+  <div class="card">
+    <h2>Emparejar</h2>
+    <p class="mut">Pega el código que muestra «Oído del PC» (python susurro.py codigo). Se guarda solo en este navegador.</p>
+    <input class="inp" id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-…" aria-label="Código de emparejamiento">
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="codeSave">Guardar código</button><button class="btn ghost" id="codeDel">Olvidar</button></div>
+    <p class="mut" id="codeSt"></p>
+  </div>
+  <div class="card">
+    <h2>Sonido</h2>
+    <select class="inp" id="proto" aria-label="Protocolo">
+      <option value="AUDIBLE_FASTEST">Audible rapidísimo (el más fiable para empezar)</option>
+      <option value="AUDIBLE_FAST">Audible rápido</option>
+      <option value="ULTRASOUND_FASTEST">Ultrasonido rapidísimo (casi no se oye)</option>
+      <option value="ULTRASOUND_FAST">Ultrasonido rápido</option>
+      <option value="DT_FASTEST">Doble tono rapidísimo (resiste llamadas)</option>
+      <option value="DT_FAST">Doble tono rápido</option>
+    </select>
+    <label class="mut" style="display:flex;gap:10px;align-items:center">Volumen <input type="range" id="vol" min="10" max="100" style="flex:1" aria-label="Volumen"></label>
+    <label class="mut" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="twice" style="width:20px;height:20px"> Enviar dos veces (más fiable; el PC ignora el duplicado)</label>
+  </div>
+  <div class="card">
+    <h2>Acciones</h2>
+    <p class="mut">El identificador debe existir en susurro.json del PC. El código es el número que, tecleado en la calculadora y seguido de «=», envía la acción.</p>
+    <div class="cmd head"><span>Identificador</span><span>Etiqueta</span><span>Código</span><span>Texto</span><span></span></div>
+    <div id="cmds" style="display:flex;flex-direction:column;gap:6px"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="cmdAdd">Añadir acción</button><button class="btn ghost" id="cmdImp">Importar lista</button><button class="btn ghost" id="cmdReset">Restaurar las de serie</button></div>
+    <div id="impBox" hidden style="display:flex;flex-direction:column;gap:8px">
+      <p class="mut">Pega la lista que muestra «Oído del PC» → Comandos para el móvil. Sustituye las acciones actuales.</p>
+      <textarea id="impTxt" rows="6" class="inp" style="padding:10px;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace" aria-label="Lista de comandos"></textarea>
+      <div style="display:flex;gap:8px"><button class="btn" id="impGo">Importar</button><button class="btn ghost" id="impX">Cancelar</button></div>
+      <p class="mut" id="impSt"></p>
+    </div>
+  </div>
+</section>
+</div>
+
+<script src="ggwave.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id),te=new TextEncoder(),td=new TextDecoder();
+const DEF=[
+ {id:'emergencia',label:'Emergencia',sub:'silencia, oculta y bloquea',code:'999',arg:false,sos:true},
+ {id:'bloquear',label:'Bloquear',sub:'pantalla',code:'111',arg:false},
+ {id:'escritorio',label:'Ocultar',sub:'minimiza todo',code:'333',arg:false},
+ {id:'silenciar',label:'Silenciar',sub:'sonido del PC',code:'222',arg:false},
+ {id:'suspender',label:'Suspender',sub:'el equipo',code:'444',arg:false},
+ {id:'aviso',label:'Aviso',sub:'texto en pantalla',code:'',arg:true},
+ {id:'abrir',label:'Abrir web',sub:'en el navegador',code:'',arg:true},
+ {id:'claude',label:'Preguntar a Claude',sub:'responde por pitidos',code:'',arg:true},
+ {id:'ping',label:'Probar enlace',sub:'el PC dice «pong»',code:'123',arg:false}];
+const store={get(k,d){try{const v=localStorage.getItem('susurro-'+k);return v==null?d:JSON.parse(v)}catch(e){return mem[k]??d}},set(k,v){mem[k]=v;try{localStorage.setItem('susurro-'+k,JSON.stringify(v))}catch(e){}}},mem={};
+let cmds=store.get('cmds',DEF),code=store.get('code',''),keys=null;
+$('proto').value=store.get('proto','AUDIBLE_FASTEST');$('vol').value=store.get('vol',60);$('twice').checked=store.get('twice',false);
+['proto','vol','twice'].forEach(i=>$(i).onchange=()=>store.set(i,i==='twice'?$(i).checked:$(i).value));
+
+/* ---------- cifrado (igual que susurro.py) ---------- */
+const cat=(...a)=>{const o=new Uint8Array(a.reduce((s,x)=>s+x.length,0));let i=0;for(const x of a){o.set(x,i);i+=x.length}return o};
+function b32d(s){const A='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';s=s.toUpperCase().replace(/[^A-Z2-7]/g,'');let bits=0,val=0;const o=[];for(const c of s){val=(val<<5|A.indexOf(c))>>>0;bits+=5;if(bits>=8){o.push(val>>>(bits-8)&255);bits-=8}}return new Uint8Array(o)}
+const b64u=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const ub64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
+async function hm(k,d){const key=await crypto.subtle.importKey('raw',k,{name:'HMAC',hash:'SHA-256'},false,['sign']);return new Uint8Array(await crypto.subtle.sign('HMAC',key,d))}
+async function derive(c){const K=b32d(c);if(K.length!==16)throw new Error('El código debe tener 26 letras/números');return{ke:await hm(K,te.encode('susurro-enc')),km:await hm(K,te.encode('susurro-mac'))}}
+async function stream(ke,iv,n){let o=new Uint8Array(0),i=0;while(o.length<n)o=cat(o,await hm(ke,cat(iv,new Uint8Array([i++]))));return o.slice(0,n)}
+async function seal(text){const ts=Math.floor(Date.now()/1e3),tb=new Uint8Array([ts>>>24&255,ts>>>16&255,ts>>>8&255,ts&255]),nonce=crypto.getRandomValues(new Uint8Array(2));
+  let pt=te.encode(text);if(pt.length>88)pt=te.encode(td.decode(pt.slice(0,88)).replace(/\uFFFD$/,''));
+  const iv=cat(te.encode('P'),tb,nonce),k=await stream(keys.ke,iv,pt.length),ct=pt.map((b,i)=>b^k[i]),tag=(await hm(keys.km,cat(iv,ct))).slice(0,8);
+  return '~'+b64u(cat(tb,nonce,ct,tag))}
+const seenRx=new Set();
+async function unseal(wire){const raw=ub64(wire.slice(1));if(raw.length<15)return null;const tb=raw.slice(0,4),nonce=raw.slice(4,6),ct=raw.slice(6,-8),tag=raw.slice(-8),iv=cat(te.encode('C'),tb,nonce);
+  const ok=(await hm(keys.km,cat(iv,ct))).slice(0,8);if(ok.some((b,i)=>b!==tag[i]))return null;const id=b64u(cat(tb,nonce));if(seenRx.has(id))return null;seenRx.add(id);
+  const k=await stream(keys.ke,iv,ct.length);return td.decode(ct.map((b,i)=>b^k[i]))}
+async function setCode(c){c=(c||'').toUpperCase().replace(/[^A-Z2-7]/g,'');if(!c){keys=null;code='';store.set('code','');paint();return}keys=await derive(c);code=c;store.set('code',c);paint()}
+function paint(){$('pair').textContent=keys?'Emparejado':'Sin emparejar';$('pair').className='pill'+(keys?' ok':'');$('code').value=code?code.replace(/(.{4})(?=.)/g,'$1-'):''}
+
+/* ---------- sonido ---------- */
+let gg=null,ac=null,txI=null,busy=false;
+const ready=ggwave_factory().then(g=>{gg=g;g.disableLog();const P=g.ProtocolId;Object.keys(P).filter(k=>k.startsWith('GGWAVE_PROTOCOL_')&&!k.includes('CUSTOM')).forEach(k=>g.rxToggleProtocol(P[k],1));return g});
+function par(sr){const p=gg.getDefaultParameters(),F=gg.SampleFormat.GGWAVE_SAMPLE_FORMAT_F32;p.sampleRateInp=p.sampleRateOut=sr;p.sampleFormatInp=p.sampleFormatOut=F;return p}
+function actx(){if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume();return ac}
+function wave(text){const sr=ac.sampleRate;if(!txI||txI.sr!==sr){if(txI)gg.free(txI.i);txI={i:gg.init(par(sr)),sr}}
+  const w=gg.encode(txI.i,text,gg.ProtocolId['GGWAVE_PROTOCOL_'+$('proto').value],+$('vol').value);return new Float32Array(w.buffer.slice(w.byteOffset,w.byteOffset+w.byteLength))}
+function playF(f){return new Promise(r=>{const b=ac.createBuffer(1,f.length,ac.sampleRate);b.copyToChannel(f,0);const s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.onended=r;s.start()})}
+function led(state,t){document.querySelectorAll('.led').forEach(l=>{l.className='led'+(state?' '+state:'');l.querySelector('.ledt').textContent=t})}
+async function sendMany(list,label,quiet){
+  if(busy||!list.length)return;actx();
+  if(!keys){if(!quiet){led('','Falta emparejar: ve a Ajustes');show('cfg')}return}
+  await ready;busy=true;$('sendTxt').disabled=true;
+  try{for(let i=0;i<list.length;i++){led('tx',quiet?'':(list.length>1?`Sonando ${i+1}/${list.length}…`:'Sonando…'));
+      await playF(wave(await seal(list[i])));
+      if($('twice').checked){await new Promise(r=>setTimeout(r,250));await playF(wave(await seal(list[i])))}
+      if(i<list.length-1)await new Promise(r=>setTimeout(r,350))}
+    led('ok',quiet?'':'Enviado: '+label)}
+  catch(e){led('','Error: '+e.message)}
+  busy=false;$('sendTxt').disabled=false;if(quiet)setTimeout(()=>led('',''),400);
+}
+const send=(text,quiet)=>sendMany([text],text.split(':')[0],quiet);
+/* texto libre: «>texto» deja que el PC decida (comando o escribir); largo o sin ejecutar → trozos «escribir:» */
+function pack(t,auto){const B=x=>te.encode(x).length;if(auto&&B('>'+t)<=88)return['>'+t];
+  const out=[];let cur='';for(const ch of t){if(B('escribir:'+cur+ch)>88){out.push('escribir:'+cur);cur=''}cur+=ch}if(cur)out.push('escribir:'+cur);return out}
+const BPS={AUDIBLE_FASTEST:27,AUDIBLE_FAST:15,ULTRASOUND_FASTEST:27,ULTRASOUND_FAST:15,DT_FASTEST:8.5,DT_FAST:5.4};
+function estimate(){const t=$('txt').value;if(!t.trim()){$('est').textContent='';return}
+  const list=pack(t,$('auto').checked),secs=list.reduce((s,m)=>s+(1+Math.ceil((14+te.encode(m).length)*4/3))/(BPS[$('proto').value]||10)+.6,0)*($('twice').checked?2:1);
+  $('est').textContent=`≈ ${Math.max(1,Math.round(secs))} s`+(list.length>1?` · ${list.length} trozos`:'')}
+function sendText(t){t=t.replace(/\s+$/,'');if(!t.trim())return;sendMany(pack(t,$('auto').checked),t.length>24?t.slice(0,24)+'…':t)}
+let saved=store.get('saved',['musica','Estoy en una reunión, te escribo luego','bloquear']);
+function chips(){$('chips').innerHTML='';saved.forEach((t,i)=>{const c=document.createElement('span');c.className='chip';c.innerHTML='<button></button><button class="x" aria-label="Quitar">✕</button>';
+  c.firstChild.textContent=t;c.firstChild.title=t;c.firstChild.onclick=()=>sendText(t);c.lastChild.onclick=()=>{saved.splice(i,1);store.set('saved',saved);chips()};$('chips').append(c)})}
+$('sendTxt').onclick=()=>sendText($('txt').value);
+$('saveTxt').onclick=()=>{const t=$('txt').value.trim();if(!t||saved.includes(t))return;saved.unshift(t);store.set('saved',saved);chips()};
+['txt','auto'].forEach(i=>$(i).addEventListener('input',estimate));['proto','twice'].forEach(i=>$(i).addEventListener('change',estimate));
+/* dictado: capacidad de Claude si existe; si no, el reconocimiento del navegador */
+let dict=null,srec=null;const SRc=window.SpeechRecognition||window.webkitSpeechRecognition;
+function addDict(t){const x=$('txt');x.value=(x.value.trim()+' '+t).trim();estimate()}
+if(window.claude?.use)claude.use('dictation').then(d=>{if(!d)return;dict=d;$('dict').hidden=false;d.onFinal(({text})=>addDict(text));
+  d.onState(({state})=>$('dict').setAttribute('aria-pressed',state==='listening'))});
+if(SRc&&!window.claude?.use)$('dict').hidden=false;
+$('dict').onclick=()=>{const on=$('dict').getAttribute('aria-pressed')==='true';
+  if(dict){if(on)dict.stop();else dict.start().catch(e=>{if(e?.code==='not_granted')$('dict').hidden=true});return}
+  if(!SRc)return;if(srec){srec.stop();return}
+  srec=new SRc();srec.lang='es-ES';srec.continuous=true;srec.onresult=ev=>{for(let i=ev.resultIndex;i<ev.results.length;i++)if(ev.results[i].isFinal)addDict(ev.results[i][0].transcript)};
+  srec.onend=()=>{srec=null;$('dict').setAttribute('aria-pressed','false')};srec.onerror=()=>{led('','El dictado no está disponible aquí')};srec.start();$('dict').setAttribute('aria-pressed','true')};
+
+/* ---------- mando ---------- */
+let pending=null;
+function grid(){$('grid').innerHTML='';for(const c of cmds){const b=document.createElement('button');if(c.sos)b.className='sos';
+  b.innerHTML='<span></span><small></small>';b.firstChild.textContent=c.label;b.lastChild.textContent=c.sub||(c.arg?'con texto':'');
+  b.onclick=()=>{if(c.arg){pending=c;$('argrow').hidden=false;$('arg').placeholder=c.label+'…';$('arg').value='';$('arg').focus()}else send(c.id)};$('grid').append(b)}}
+$('argGo').onclick=()=>{if(!pending)return;const v=$('arg').value.trim();if(!v)return;send(pending.id+':'+v);$('argrow').hidden=true;pending=null};
+$('arg').onkeydown=e=>{if(e.key==='Enter')$('argGo').click()};
+$('argX').onclick=()=>{$('argrow').hidden=true;pending=null};
+
+/* ---------- calculadora (disfraz) ---------- */
+const K=[['AC','fn'],['±','fn'],['%','fn'],['÷','op'],['7'],['8'],['9'],['×','op'],['4'],['5'],['6'],['−','op'],['1'],['2'],['3'],['+','op'],['0','z'],[','],['=','op']];
+let expr='',shown='0';
+$('keys').innerHTML=K.map(([k,c])=>`<button class="${c||''}" data-k="${k}">${k}</button>`).join('');
+function evalExpr(s){const t=s.replace(/,/g,'.').match(/\d*\.?\d+|[+\-×÷]/g)||[];if(t[0]==='-')t.unshift('0');let v=[],o=[];const pr={'+':1,'-':1,'×':2,'÷':2};
+  const ap=()=>{const b=v.pop(),a=v.pop(),op=o.pop();v.push(op==='+'?a+b:op==='-'?a-b:op==='×'?a*b:a/b)};
+  for(const x of t){if(x in pr){while(o.length&&pr[o.at(-1)]>=pr[x])ap();o.push(x)}else v.push(parseFloat(x))}while(o.length&&v.length>1)ap();return v[0]??0}
+function fmt(n){if(!isFinite(n))return 'Error';const s=String(+n.toPrecision(10));return s.replace('.',',')}
+$('keys').onclick=e=>{const k=e.target.dataset?.k;if(!k)return;
+  if(k==='AC'){expr='';shown='0'}
+  else if(k==='='){const hit=cmds.find(c=>c.code&&!c.arg&&c.code===expr);if(hit){send(hit.id,true);shown=expr;expr=''}else{shown=fmt(evalExpr(expr.replace(/−/g,'-')));expr=shown==='Error'?'':shown}}
+  else if(k==='±'){expr=expr.startsWith('-')?expr.slice(1):'-'+expr;shown=expr||'0'}
+  else if(k==='%'){shown=fmt(evalExpr(expr.replace(/−/g,'-'))/100);expr=shown}
+  else{const m={'−':'-'};expr+=(m[k]||k);shown=expr.replace(/-/g,'−')}
+  $('disp').textContent=shown};
+let lp;$('disp').onpointerdown=()=>{lp=setTimeout(()=>show('tx'),900)};$('disp').onpointerup=$('disp').onpointerleave=()=>clearTimeout(lp);
+
+/* ---------- recibir ---------- */
+let rxOn=false;
+$('rxGo').onclick=async()=>{if(rxOn)return;await ready;if(!keys){show('cfg');return}
+  try{const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});actx();
+    const src=ac.createMediaStreamSource(st),pr=ac.createScriptProcessor(4096,1,1),z=ac.createGain(),rx=gg.init(par(ac.sampleRate));z.gain.value=0;
+    pr.onaudioprocess=async ev=>{if(busy)return;const r=gg.decode(rx,new Int8Array(new Float32Array(ev.inputBuffer.getChannelData(0)).buffer));if(!r||!r.length)return;
+      const w=td.decode(new Uint8Array(r)).trim();if(!w.startsWith('~'))return;const t=await unseal(w);if(t==null)return;
+      const li=document.createElement('li');li.textContent=t;const s=document.createElement('small');s.textContent=new Date().toLocaleTimeString();li.append(s);$('rxLog').prepend(li)};
+    src.connect(pr);pr.connect(z);z.connect(ac.destination);rxOn=true;$('rxGo').textContent='Escuchando…';$('rxGo').disabled=true}
+  catch(e){$('rxNote').textContent='No se pudo abrir el micrófono aquí. Dentro de la app de Claude está bloqueado: abre la versión descargable en Chrome.'}};
+
+/* ---------- ajustes ---------- */
+function cmdRows(){$('cmds').innerHTML='';cmds.forEach((c,i)=>{const r=document.createElement('div');r.className='cmd';
+  r.innerHTML='<input type="text" aria-label="Identificador"><input type="text" aria-label="Etiqueta"><input type="text" inputmode="numeric" aria-label="Código"><label><input type="checkbox"></label><button aria-label="Quitar">✕</button>';
+  const [id,lb,cd]=r.querySelectorAll('input[type=text]'),ar=r.querySelector('input[type=checkbox]');id.value=c.id;lb.value=c.label;cd.value=c.code||'';ar.checked=!!c.arg;
+  const upd=()=>{Object.assign(c,{id:id.value.trim(),label:lb.value.trim()||id.value.trim(),code:cd.value.replace(/\D/g,''),arg:ar.checked});store.set('cmds',cmds);grid()};
+  [id,lb,cd,ar].forEach(x=>x.onchange=upd);r.querySelector('button').onclick=()=>{cmds.splice(i,1);store.set('cmds',cmds);cmdRows();grid()};$('cmds').append(r)})}
+$('cmdAdd').onclick=()=>{cmds.push({id:'',label:'Nueva',code:'',arg:false});cmdRows()};
+$('cmdImp').onclick=()=>{$('impBox').hidden=false;$('impTxt').focus()};
+$('impX').onclick=()=>{$('impBox').hidden=true};
+$('impGo').onclick=()=>{const out=[];for(const line of $('impTxt').value.split(/\r?\n/)){const [id,label,cd,tx]=line.split('|').map(x=>(x||'').trim());
+    if(!/^[a-z0-9_-]{1,40}$/i.test(id||''))continue;out.push({id:id.toLowerCase(),label:label||id,code:(cd||'').replace(/\D/g,''),arg:tx==='1',sos:/^(emergencia|panico|pánico)$/i.test(id)})}
+  if(!out.length){$('impSt').textContent='No se reconoció ninguna línea (formato: id|etiqueta|código|0 o 1).';return}
+  out.sort((a,b)=>(b.sos?1:0)-(a.sos?1:0));cmds=out;store.set('cmds',cmds);cmdRows();grid();$('impBox').hidden=true;$('impTxt').value='';$('impSt').textContent='';led('',out.length+' acciones importadas')};
+$('cmdReset').onclick=()=>{cmds=structuredClone(DEF);store.set('cmds',cmds);cmdRows();grid()};
+$('codeSave').onclick=async()=>{try{await setCode($('code').value.trim());$('codeSt').textContent='Guardado. Prueba «Probar enlace» en el Mando.'}catch(e){$('codeSt').textContent=e.message}};
+$('codeDel').onclick=()=>{setCode('');$('codeSt').textContent='Código borrado de este navegador.'};
+
+function show(v){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
+  ['tx','fob','calc','cfg'].forEach(x=>{$('v-'+x).hidden=x!==v});$('v-rx').hidden=v!=='cfg';document.querySelector('.tabs').hidden=v==='calc';document.querySelector('header').hidden=v==='calc';if(v==='calc')actx()}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+document.querySelector('.wrap').append($('v-rx'));chips();estimate();
+grid();cmdRows();if(code)setCode(code).catch(()=>{});else{paint();led('','Empareja el móvil en Ajustes')}
+}
+</script>
+<script>
+if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+let __ip = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); __ip = e;
+  if (document.getElementById('inst')) return;
+  const b = document.createElement('button'); b.id = 'inst'; b.textContent = 'Instalar app';
+  b.style.cssText = 'min-height:36px;padding:0 12px;border-radius:99px;background:#1d2024;color:#f2f1ee;font-size:14px';
+  b.onclick = async () => { b.remove(); __ip.prompt(); __ip = null; };
+  document.querySelector('header').append(b); });
+</script>
+</body>
+</html>
