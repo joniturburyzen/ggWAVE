@@ -347,11 +347,27 @@ grid();cmdRows();if(code)setCode(code).catch(()=>{});else{paint();led('','Empare
 /* ---------- FOTO: encoder / decoder ---------- */
 (function(){
   // Grid parameters (relative to image 1376×768)
+  // Sky dark area: x=[80,1296] y=[15,350]
   const COLS=32,ROWS=9; // 288 bit positions = 36 bytes max payload
-  const XR1=80/1376,XR2=1296/1376,YR1=15/768,YR2=250/768;
+  const XR1=80/1376,XR2=1296/1376,YR1=15/768,YR2=350/768;
   const MAGIC=[0xAA,0x55];
 
   function getGrid(W,H){return{x1:XR1*W,x2:XR2*W,y1:YR1*H,y2:YR2*H}}
+
+  // Deterministic jitter per bit index — same in encoder and decoder
+  function jitter(i,cw,ch){
+    const r1=Math.abs(Math.sin(i*2.3731+0.57)*84729.31)%1;
+    const r2=Math.abs(Math.sin(i*3.8192+1.23)*61847.53)%1;
+    return[(r1-0.5)*cw*0.72,(r2-0.5)*ch*0.72];
+  }
+
+  // Position of bit i within the grid (cell center + jitter)
+  function bitPos(i,gr){
+    const cw=(gr.x2-gr.x1)/COLS,ch=(gr.y2-gr.y1)/ROWS;
+    const col=i%COLS,row=Math.floor(i/COLS);
+    const [jx,jy]=jitter(i,cw,ch);
+    return{x:gr.x1+cw*(col+0.5)+jx, y:gr.y1+ch*(row+0.5)+jy};
+  }
 
   function drawStar(ctx,x,y,r,alpha){
     alpha=alpha??1;
@@ -384,24 +400,24 @@ grid();cmdRows();if(code)setCode(code).catch(()=>{});else{paint();led('','Empare
     const cv=$('fcanvas');cv.width=W;cv.height=H;
     const ctx=cv.getContext('2d');ctx.drawImage(img,0,0);
     const gr=getGrid(W,H);
-    const cw=(gr.x2-gr.x1)/COLS,ch=(gr.y2-gr.y1)/ROWS;
 
-    // Alignment markers at grid corners (always lit, larger)
+    // Alignment markers at grid corners (always lit, larger, no jitter)
+    const cw=(gr.x2-gr.x1)/COLS,ch=(gr.y2-gr.y1)/ROWS;
     [[gr.x1,gr.y1],[gr.x2,gr.y1],[gr.x1,gr.y2]].forEach(([x,y])=>drawStar(ctx,x,y,4,1));
 
-    // Data stars
+    // Data stars at jittered positions
     const bits=toBits(encode(text));
     for(let i=0;i<bits.length;i++){
       if(!bits[i])continue;
-      const col=i%COLS,row=Math.floor(i/COLS);
-      drawStar(ctx,gr.x1+cw*(col+0.5),gr.y1+ch*(row+0.5),2.5,1);
+      const{x,y}=bitPos(i,gr);
+      drawStar(ctx,x,y,2.5,1);
     }
 
-    // Faint background stars (below decode threshold, only aesthetic)
-    for(let i=0;i<40;i++){
-      const x=gr.x1+15+Math.random()*(gr.x2-gr.x1-30);
-      const y=gr.y1+8+Math.random()*(gr.y2-gr.y1-16);
-      drawStar(ctx,x,y,0.6+Math.random()*0.6,0.18+Math.random()*0.14);
+    // Faint background stars — dim, below decode threshold
+    for(let i=0;i<55;i++){
+      const x=gr.x1+20+Math.random()*(gr.x2-gr.x1-40);
+      const y=gr.y1+10+Math.random()*(gr.y2-gr.y1-20);
+      drawStar(ctx,x,y,0.5+Math.random()*0.7,0.14+Math.random()*0.12);
     }
     cv.style.display='block';
   }
@@ -426,10 +442,12 @@ grid();cmdRows();if(code)setCode(code).catch(()=>{});else{paint();led('','Empare
     const avgM=markers.reduce((s,[x,y])=>s+sampleBr(img.data,x,y,6,W),0)/3;
     if(avgM<60)throw new Error('Marcadores no detectados');
     const thresh=avgM*0.52;
-    const cw=(gr.x2-gr.x1)/COLS,ch=(gr.y2-gr.y1)/ROWS;
     const bits=[];
-    for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++)
-      bits.push(sampleBr(img.data,gr.x1+cw*(col+0.5),gr.y1+ch*(row+0.5),5,W)>thresh?1:0);
+    // Sample at the same jittered positions the encoder used
+    for(let i=0;i<COLS*ROWS;i++){
+      const{x,y}=bitPos(i,gr);
+      bits.push(sampleBr(img.data,x,y,5,W)>thresh?1:0);
+    }
     const bytes=[];
     for(let i=0;i+7<bits.length;i+=8){let b=0;for(let j=0;j<8;j++)b=(b<<1)|bits[i+j];bytes.push(b)}
     if(bytes[0]!==MAGIC[0]||bytes[1]!==MAGIC[1])throw new Error('No es imagen Susurro');
