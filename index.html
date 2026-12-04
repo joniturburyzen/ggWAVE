@@ -32,7 +32,7 @@ button{min-height:44px;border-radius:12px;border:0;cursor:pointer;font-weight:60
 <body>
 
 <style>
-.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--line);padding:4px;border-radius:14px}
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;background:var(--line);padding:4px;border-radius:14px}
 .tabs button{background:transparent;color:var(--mut);font-size:15px;min-height:40px;border-radius:10px}
 .tabs button[aria-selected=true]{background:var(--fob);color:var(--on)}
 header{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
@@ -46,6 +46,7 @@ header h1{font-size:28px;line-height:1.05;margin:0;letter-spacing:-.01em}
   <button role="tab" data-v="tx" aria-selected="true">Escribir</button>
   <button role="tab" data-v="fob" aria-selected="false">Comandos</button>
   <button role="tab" data-v="calc" aria-selected="false">Disfraz</button>
+  <button role="tab" data-v="foto" aria-selected="false">Foto</button>
   <button role="tab" data-v="cfg" aria-selected="false">Ajustes</button>
 </nav>
 
@@ -133,6 +134,31 @@ header h1{font-size:28px;line-height:1.05;margin:0;letter-spacing:-.01em}
   <p class="mut" id="rxNote">El PC responde por pitidos cifrados (ping, Claude, avisos). Para escucharlos, esta página necesita el micrófono: en la app instalada funciona; dentro de la app de Claude está bloqueado.</p>
   <button class="btn" id="rxGo">Escuchar al PC</button>
   <ul class="msgs" id="rxLog"></ul>
+</section>
+
+<style>
+#fcanvas{width:100%;border-radius:12px;display:none;margin-top:4px}
+.fhint{font-size:13px;color:#8d939c;margin:0}
+#fdecResult{margin:8px 0 0;font-size:16px;font-weight:600;min-height:24px}
+</style>
+<section id="v-foto" class="fob" hidden aria-label="Foto">
+  <div class="led"><i></i><span class="ledt">Listo</span></div>
+  <p class="fhint">Esconde un comando en la imagen. Sólo quien sepa leerla lo ve.</p>
+  <textarea id="ftxt" maxlength="32" placeholder="Comando o mensaje (máx 32 caracteres)…" aria-label="Mensaje a ocultar"></textarea>
+  <div class="txrow">
+    <button class="play" id="encodeImg">★ Generar imagen</button>
+  </div>
+  <canvas id="fcanvas"></canvas>
+  <div class="txrow" id="fbtns" hidden>
+    <button class="ic" id="fdown" aria-label="Descargar">⬇</button>
+    <button class="play" id="fshare">Compartir</button>
+  </div>
+  <div style="border-top:1px solid #2b2e33;margin-top:6px;padding-top:12px;display:flex;flex-direction:column;gap:10px">
+    <p class="fhint">Leer imagen recibida</p>
+    <button class="play" id="fdecode">Abrir imagen…</button>
+    <input type="file" id="ffile" accept="image/*" hidden>
+    <p id="fdecResult"></p>
+  </div>
 </section>
 
 <section id="v-cfg" hidden style="display:flex;flex-direction:column;gap:14px">
@@ -313,11 +339,140 @@ $('codeSave').onclick=async()=>{try{await setCode($('code').value.trim());$('cod
 $('codeDel').onclick=()=>{setCode('');$('codeSt').textContent='Código borrado de este navegador.'};
 
 function show(v){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
-  ['tx','fob','calc','cfg'].forEach(x=>{$('v-'+x).hidden=x!==v});$('v-rx').hidden=v!=='cfg';document.querySelector('.tabs').hidden=v==='calc';document.querySelector('header').hidden=v==='calc';if(v==='calc')actx()}
+  ['tx','fob','calc','foto','cfg'].forEach(x=>{$('v-'+x).hidden=x!==v});$('v-rx').hidden=v!=='cfg';document.querySelector('.tabs').hidden=v==='calc';document.querySelector('header').hidden=v==='calc';if(v==='calc')actx()}
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.v));
 document.querySelector('.wrap').append($('v-rx'));chips();estimate();
 grid();cmdRows();if(code)setCode(code).catch(()=>{});else{paint();led('','Empareja el móvil en Ajustes')}
-show('fob');
+
+/* ---------- FOTO: encoder / decoder ---------- */
+(function(){
+  // Grid parameters (relative to image 1376×768)
+  const COLS=32,ROWS=9; // 288 bit positions = 36 bytes max payload
+  const XR1=80/1376,XR2=1296/1376,YR1=15/768,YR2=250/768;
+  const MAGIC=[0xAA,0x55];
+
+  function getGrid(W,H){return{x1:XR1*W,x2:XR2*W,y1:YR1*H,y2:YR2*H}}
+
+  function drawStar(ctx,x,y,r,alpha){
+    alpha=alpha??1;
+    const g=ctx.createRadialGradient(x,y,0,x,y,r*5);
+    g.addColorStop(0,`rgba(255,255,255,${alpha})`);
+    g.addColorStop(0.35,`rgba(200,220,255,${alpha*0.55})`);
+    g.addColorStop(1,'rgba(160,190,255,0)');
+    ctx.beginPath();ctx.arc(x,y,r*5,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=`rgba(255,255,255,${alpha})`;ctx.fill();
+  }
+
+  function encode(text){
+    const tb=new TextEncoder().encode(text);
+    if(tb.length>32)throw new Error('Máx 32 bytes');
+    const cs=tb.reduce((a,b)=>a^b,0);
+    return new Uint8Array([...MAGIC,tb.length,...tb,cs]);
+  }
+
+  function toBits(payload){const b=[];for(const x of payload)for(let i=7;i>=0;i--)b.push((x>>i)&1);return b}
+
+  let bgImg=null;
+  function loadBg(){
+    if(bgImg)return Promise.resolve(bgImg);
+    return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{bgImg=img;res(img)};img.onerror=rej;img.src='bg.jpg'});
+  }
+
+  async function renderEncoded(text){
+    const img=await loadBg();
+    const W=img.naturalWidth,H=img.naturalHeight;
+    const cv=$('fcanvas');cv.width=W;cv.height=H;
+    const ctx=cv.getContext('2d');ctx.drawImage(img,0,0);
+    const gr=getGrid(W,H);
+    const cw=(gr.x2-gr.x1)/COLS,ch=(gr.y2-gr.y1)/ROWS;
+
+    // Alignment markers at grid corners (always lit, larger)
+    [[gr.x1,gr.y1],[gr.x2,gr.y1],[gr.x1,gr.y2]].forEach(([x,y])=>drawStar(ctx,x,y,4,1));
+
+    // Data stars
+    const bits=toBits(encode(text));
+    for(let i=0;i<bits.length;i++){
+      if(!bits[i])continue;
+      const col=i%COLS,row=Math.floor(i/COLS);
+      drawStar(ctx,gr.x1+cw*(col+0.5),gr.y1+ch*(row+0.5),2.5,1);
+    }
+
+    // Faint background stars (below decode threshold, only aesthetic)
+    for(let i=0;i<40;i++){
+      const x=gr.x1+15+Math.random()*(gr.x2-gr.x1-30);
+      const y=gr.y1+8+Math.random()*(gr.y2-gr.y1-16);
+      drawStar(ctx,x,y,0.6+Math.random()*0.6,0.18+Math.random()*0.14);
+    }
+    cv.style.display='block';
+  }
+
+  function sampleBr(d,cx,cy,r,W){
+    let s=0,n=0;
+    for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+      if(dx*dx+dy*dy>r*r)continue;
+      const px=Math.round(cx+dx),py=Math.round(cy+dy);
+      if(px<0||py<0||px>=W)continue;
+      const i=(py*W+px)*4;s+=(d[i]+d[i+1]+d[i+2])/3;n++;
+    }
+    return n?s/n:0;
+  }
+
+  function decodeCanvas(cv){
+    const ctx=cv.getContext('2d');
+    const W=cv.width,H=cv.height;
+    const img=ctx.getImageData(0,0,W,H);
+    const gr=getGrid(W,H);
+    const markers=[[gr.x1,gr.y1],[gr.x2,gr.y1],[gr.x1,gr.y2]];
+    const avgM=markers.reduce((s,[x,y])=>s+sampleBr(img.data,x,y,6,W),0)/3;
+    if(avgM<60)throw new Error('Marcadores no detectados');
+    const thresh=avgM*0.52;
+    const cw=(gr.x2-gr.x1)/COLS,ch=(gr.y2-gr.y1)/ROWS;
+    const bits=[];
+    for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++)
+      bits.push(sampleBr(img.data,gr.x1+cw*(col+0.5),gr.y1+ch*(row+0.5),5,W)>thresh?1:0);
+    const bytes=[];
+    for(let i=0;i+7<bits.length;i+=8){let b=0;for(let j=0;j<8;j++)b=(b<<1)|bits[i+j];bytes.push(b)}
+    if(bytes[0]!==MAGIC[0]||bytes[1]!==MAGIC[1])throw new Error('No es imagen Susurro');
+    const len=bytes[2];
+    if(len>32||bytes.length<3+len+1)throw new Error('Formato inválido');
+    const data=bytes.slice(3,3+len);
+    if(data.reduce((a,b)=>a^b,0)!==bytes[3+len])throw new Error('Checksum inválido');
+    return new TextDecoder().decode(new Uint8Array(data));
+  }
+
+  $('encodeImg').onclick=async()=>{
+    const t=$('ftxt').value.trim();if(!t)return;
+    try{$('encodeImg').disabled=true;await renderEncoded(t);$('fbtns').hidden=false}
+    catch(e){alert('Error: '+e.message)}
+    finally{$('encodeImg').disabled=false}
+  };
+
+  $('fdown').onclick=()=>{const a=document.createElement('a');a.href=$('fcanvas').toDataURL('image/png');a.download='susurro.png';a.click()};
+
+  $('fshare').onclick=()=>$('fcanvas').toBlob(async blob=>{
+    const f=new File([blob],'susurro.png',{type:'image/png'});
+    if(navigator.share&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});
+    else $('fdown').click();
+  },'image/png');
+
+  $('fdecode').onclick=()=>$('ffile').click();
+  $('ffile').onchange=e=>{
+    const f=e.target.files[0];if(!f)return;
+    const url=URL.createObjectURL(f);
+    const img=new Image();
+    img.onload=()=>{
+      const cv=document.createElement('canvas');cv.width=img.naturalWidth;cv.height=img.naturalHeight;
+      cv.getContext('2d').drawImage(img,0,0);URL.revokeObjectURL(url);
+      try{
+        const text=decodeCanvas(cv);
+        $('fdecResult').style.color='#5fd49a';$('fdecResult').textContent='✓ '+text;
+        if(keys)sendText(text);
+      }catch(e){$('fdecResult').style.color='#ff5a36';$('fdecResult').textContent='✗ '+e.message}
+    };
+    img.src=url;
+  };
+})();
+
 }
 </script>
 <script>
