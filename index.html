@@ -419,7 +419,7 @@ grid();cmdRows();if(code)setCode(code).catch(()=>{});else{paint();led('','Empare
     for(let i=0;i<130;i++){
       const x=gr.x1+20+Math.random()*(gr.x2-gr.x1-40);
       const y=gr.y1+10+Math.random()*(gr.y2-gr.y1-20);
-      drawStar(ctx,x,y,0.4+Math.random()*0.9,0.10+Math.random()*0.13);
+      drawStar(ctx,x,y,0.4+Math.random()*0.8,0.07+Math.random()*0.08);
     }
     cv.style.display='block';
   }
@@ -456,8 +456,8 @@ grid();cmdRows();if(code)setCode(code).catch(()=>{});else{paint();led('','Empare
     const img=ctx.getImageData(0,0,W,H);
     const gr=getGrid(W,H);
     const markers=[[gr.x1,gr.y1],[gr.x2,gr.y1],[gr.x1,gr.y2]];
-    const avgM=markers.reduce((s,[x,y])=>s+sampleBr(img.data,x,y,8,W),0)/3;
-    if(avgM<50)throw new Error('Marcadores no detectados');
+    const avgM=markers.reduce((s,[x,y])=>s+peakBr(img.data,x,y,8,W),0)/3;
+    if(avgM<150)throw new Error('Marcadores no detectados');
     const thresh=avgM*0.45;
     const bits=[];
     for(let i=0;i<COLS*ROWS;i++){
