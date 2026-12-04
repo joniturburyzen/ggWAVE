@@ -424,6 +424,7 @@ grid();cmdRows();if(code)setCode(code).catch(()=>{});else{paint();led('','Empare
     cv.style.display='block';
   }
 
+  // Average brightness — used for marker detection (large area)
   function sampleBr(d,cx,cy,r,W){
     let s=0,n=0;
     for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
@@ -435,20 +436,33 @@ grid();cmdRows();if(code)setCode(code).catch(()=>{});else{paint();led('','Empare
     return n?s/n:0;
   }
 
+  // Peak brightness — used for bit detection (small dim stars still register)
+  function peakBr(d,cx,cy,r,W){
+    let peak=0;
+    for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+      if(dx*dx+dy*dy>r*r)continue;
+      const px=Math.round(cx+dx),py=Math.round(cy+dy);
+      if(px<0||py<0||px>=W)continue;
+      const i=(py*W+px)*4;
+      const br=(d[i]+d[i+1]+d[i+2])/3;
+      if(br>peak)peak=br;
+    }
+    return peak;
+  }
+
   function decodeCanvas(cv){
     const ctx=cv.getContext('2d');
     const W=cv.width,H=cv.height;
     const img=ctx.getImageData(0,0,W,H);
     const gr=getGrid(W,H);
     const markers=[[gr.x1,gr.y1],[gr.x2,gr.y1],[gr.x1,gr.y2]];
-    const avgM=markers.reduce((s,[x,y])=>s+sampleBr(img.data,x,y,6,W),0)/3;
-    if(avgM<60)throw new Error('Marcadores no detectados');
-    const thresh=avgM*0.52;
+    const avgM=markers.reduce((s,[x,y])=>s+sampleBr(img.data,x,y,8,W),0)/3;
+    if(avgM<50)throw new Error('Marcadores no detectados');
+    const thresh=avgM*0.45;
     const bits=[];
-    // Sample at the same jittered positions the encoder used
     for(let i=0;i<COLS*ROWS;i++){
       const{x,y}=bitPos(i,gr);
-      bits.push(sampleBr(img.data,x,y,5,W)>thresh?1:0);
+      bits.push(peakBr(img.data,x,y,6,W)>thresh?1:0);
     }
     const bytes=[];
     for(let i=0;i+7<bits.length;i+=8){let b=0;for(let j=0;j<8;j++)b=(b<<1)|bits[i+j];bytes.push(b)}
