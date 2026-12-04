@@ -347,19 +347,21 @@ grid();cmdRows();if(code)setCode(code).catch(()=>{});else{paint();led('','Empare
 /* ---------- FOTO: encoder / decoder ---------- */
 (function(){
   // Grid parameters (relative to image 1376×768)
-  // Sky dark area: x=[80,1296] y=[15,350]
+  // Sky dark area: x=[80,1296] y=[15,420]
   const COLS=32,ROWS=9; // 288 bit positions = 36 bytes max payload
-  const XR1=80/1376,XR2=1296/1376,YR1=15/768,YR2=350/768;
+  const XR1=80/1376,XR2=1296/1376,YR1=15/768,YR2=420/768;
   const MAGIC=[0xAA,0x55];
 
   function getGrid(W,H){return{x1:XR1*W,x2:XR2*W,y1:YR1*H,y2:YR2*H}}
 
-  // Deterministic jitter per bit index — same in encoder and decoder
+  // Deterministic pseudo-random values per bit index — shared by encoder and decoder
+  function drand(i,seed){return Math.abs(Math.sin(i*seed[0]+seed[1])*seed[2])%1}
   function jitter(i,cw,ch){
-    const r1=Math.abs(Math.sin(i*2.3731+0.57)*84729.31)%1;
-    const r2=Math.abs(Math.sin(i*3.8192+1.23)*61847.53)%1;
-    return[(r1-0.5)*cw*0.72,(r2-0.5)*ch*0.72];
+    return[(drand(i,[2.3731,0.57,84729.31])-0.5)*cw*0.74,
+           (drand(i,[3.8192,1.23,61847.53])-0.5)*ch*0.74];
   }
+  function starAlpha(i){return 0.70+drand(i,[5.1927,2.73,73819.42])*0.30}  // 0.70–1.0
+  function starRadius(i){return 1.3+drand(i,[7.3817,3.91,58472.19])*1.7}   // 1.3–3.0
 
   // Position of bit i within the grid (cell center + jitter)
   function bitPos(i,gr){
@@ -405,19 +407,19 @@ grid();cmdRows();if(code)setCode(code).catch(()=>{});else{paint();led('','Empare
     const cw=(gr.x2-gr.x1)/COLS,ch=(gr.y2-gr.y1)/ROWS;
     [[gr.x1,gr.y1],[gr.x2,gr.y1],[gr.x1,gr.y2]].forEach(([x,y])=>drawStar(ctx,x,y,4,1));
 
-    // Data stars at jittered positions
+    // Data stars — variable brightness and size, all deterministic
     const bits=toBits(encode(text));
     for(let i=0;i<bits.length;i++){
       if(!bits[i])continue;
       const{x,y}=bitPos(i,gr);
-      drawStar(ctx,x,y,2.5,1);
+      drawStar(ctx,x,y,starRadius(i),starAlpha(i));
     }
 
-    // Faint background stars — dim, below decode threshold
-    for(let i=0;i<55;i++){
+    // Background stars — random each render, well below decode threshold
+    for(let i=0;i<130;i++){
       const x=gr.x1+20+Math.random()*(gr.x2-gr.x1-40);
       const y=gr.y1+10+Math.random()*(gr.y2-gr.y1-20);
-      drawStar(ctx,x,y,0.5+Math.random()*0.7,0.14+Math.random()*0.12);
+      drawStar(ctx,x,y,0.4+Math.random()*0.9,0.10+Math.random()*0.13);
     }
     cv.style.display='block';
   }
