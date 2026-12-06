@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Susurro · oído del PC</title>
+<style>
+/* VOICE: consola discreta y fiable · IDEA: el receptor de un mando de garaje · PICTURE: el medidor de nivel del micrófono
+   COLOUR: piedra clara, carcasa grafito, un acento coral para lo que llega · TYPE: system-ui · LAYOUT: una columna */
+:root{color-scheme:light dark;--bg:light-dark(#eceae6,#0f1012);--panel:light-dark(#fff,#1a1c1f);--ink:light-dark(#16181b,#ecedef);--mut:light-dark(#5d626b,#9aa0aa);--line:light-dark(#d7d4ce,#2b2e33);--hot:#ff5a36;--ok:light-dark(#1f7a4d,#5fd49a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 18px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:30px;line-height:1.1;margin:0}p{margin:0}.mut{color:var(--mut)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.meter{height:14px;border-radius:7px;background:var(--line);overflow:hidden}.meter i{display:block;height:100%;width:0;background:var(--hot);transition:width .08s}
+.state{font-weight:600}.state.on{color:var(--ok)}
+code{font:600 20px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;overflow-wrap:anywhere}
+ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto}
+li{border-left:3px solid var(--line);padding:4px 0 4px 10px;font-size:15px}
+li.ok{border-color:var(--ok)}li.bad{border-color:var(--hot)}li small{color:var(--mut);display:block}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Oído del PC</h1>
+  <p class="mut">Esta ventana escucha el micrófono sola: si lo que oye es un comando, lo ejecuta; si no, lo escribe donde tengas el cursor. Minimízala, no la cierres.</p>
+
+  <section class="panel">
+    <div class="row"><button class="pri" id="go">Empezar a escuchar</button><span class="state" id="st">Parado</span></div>
+    <div class="meter" aria-label="Nivel del micrófono"><i id="lvl"></i></div>
+    <p class="mut" id="info">Cargando…</p>
+  </section>
+
+  <section class="panel">
+    <div class="row" style="justify-content:space-between"><strong>Emparejar el móvil</strong><button id="show">Mostrar código</button></div>
+    <code id="code" hidden></code>
+    <p class="mut" style="font-size:14px">Escribe este código en la página «Mando» del móvil. Quien lo tenga puede controlar este equipo; para cambiarlo: <span style="font-family:monospace">python susurro.py nueva-clave</span>.</p>
+  </section>
+
+  <section class="panel">
+    <div class="row" style="justify-content:space-between"><strong>Comandos para el móvil</strong><button id="copyList">Copiar lista</button></div>
+    <textarea id="list" readonly rows="6" aria-label="Lista de comandos" style="width:100%;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:10px;padding:10px;background:transparent;color:inherit;resize:vertical"></textarea>
+    <p class="mut" style="font-size:14px">Incluye las acciones de susurro.json y cada script de la carpeta <span style="font-family:monospace">ahk/</span>. Pásala al móvil (por ejemplo, mandándotela por mensaje) y pégala en Mando → Ajustes → Importar lista.</p>
+  </section>
+
+  <section class="panel">
+    <strong>Registro</strong>
+    <ul id="log"><li><small>Sin actividad todavía.</small></li></ul>
+  </section>
+</main>
+<script src="ggwave.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id),td=new TextDecoder();
+let gg=null,ac=null,proto='AUDIBLE_FASTEST',txI=null,playing=false;
+function add(cls,main,sub){const l=$('log');if(l.firstElementChild&&!l.firstElementChild.className)l.innerHTML='';
+  const li=document.createElement('li');li.className=cls;li.textContent=main;const s=document.createElement('small');s.textContent=new Date().toLocaleTimeString()+(sub?' · '+sub:'');li.append(s);l.prepend(li);while(l.children.length>60)l.lastChild.remove()}
+function par(sr){const p=gg.getDefaultParameters(),F=gg.SampleFormat.GGWAVE_SAMPLE_FORMAT_F32;p.sampleRateInp=p.sampleRateOut=sr;p.sampleFormatInp=p.sampleFormatOut=F;return p}
+ggwave_factory().then(g=>{gg=g;g.disableLog();const P=g.ProtocolId;Object.keys(P).filter(k=>k.startsWith('GGWAVE_PROTOCOL_')&&!k.includes('CUSTOM')).forEach(k=>g.rxToggleProtocol(P[k],1));$('info').textContent='Arrancando la escucha…';start(true)})
+  .catch(e=>{$('info').textContent='No se pudo cargar ggwave: '+e.message});
+fetch('/estado').then(r=>r.json()).then(s=>{proto=s.protocolo;$('info').dataset.acts=Object.keys(s.acciones).join(', ')}).catch(()=>{$('info').textContent='No hay conexión con susurro.py. ¿Está en marcha?'});
+
+async function handle(text){
+  if(!text.startsWith('~'))return;
+  try{const r=await(await fetch('/oido',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({texto:text})})).json();
+    r.ok?add('ok',r.resultado):add('bad','Rechazado',r.error)}
+  catch(e){add('bad','Sin conexión con susurro.py',e.message)}
+}
+$('go').onclick=()=>{if(ac){ac.resume().then(running);return}start(false)};
+function running(){if(ac&&ac.state==='running'){$('st').textContent='Escuchando';$('st').className='state on';$('go').hidden=true;$('info').textContent='Acciones disponibles: '+($('info').dataset.acts||'—')}
+  else{$('st').textContent='En pausa';$('st').className='state';$('go').hidden=false;$('go').textContent='Activar la escucha';$('info').textContent='El navegador pide un clic para empezar a escuchar.'}}
+async function start(auto){
+  if(ac){return}
+  if(!gg){$('info').textContent='Espera a que cargue ggwave.';return}
+  try{
+    const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    ac=new AudioContext();const src=ac.createMediaStreamSource(st),pr=ac.createScriptProcessor(4096,1,1),z=ac.createGain();z.gain.value=0;
+    const rx=gg.init(par(ac.sampleRate));
+    pr.onaudioprocess=ev=>{const d=ev.inputBuffer.getChannelData(0);let m=0;for(let i=0;i<d.length;i+=16)m=Math.max(m,Math.abs(d[i]));$('lvl').style.width=Math.min(100,m*300)+'%';
+      if(playing)return;const r=gg.decode(rx,new Int8Array(new Float32Array(d).buffer));if(r&&r.length)handle(td.decode(new Uint8Array(r)).trim())};
+    src.connect(pr);pr.connect(z);z.connect(ac.destination);
+    try{await ac.resume()}catch(e){}
+    setTimeout(running,300);ac.onstatechange=running;
+    setInterval(poll,1500);
+  }catch(e){ac=null;$('info').textContent=auto?'Pulsa «Empezar a escuchar» y permite el micrófono.':'No se pudo abrir el micrófono: '+e.message}
+}
+async function poll(){
+  if(playing)return;
+  try{const {mensajes}=await(await fetch('/cola')).json();for(const m of mensajes){await play(m)}}catch(e){}
+}
+function play(text){return new Promise(res=>{
+  const sr=ac.sampleRate;if(!txI||txI.sr!==sr){if(txI)gg.free(txI.i);txI={i:gg.init(par(sr)),sr}}
+  const w=gg.encode(txI.i,text,gg.ProtocolId['GGWAVE_PROTOCOL_'+proto],60),f=new Float32Array(w.buffer.slice(w.byteOffset,w.byteOffset+w.byteLength));
+  const b=ac.createBuffer(1,f.length,sr);b.copyToChannel(f,0);const s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);
+  playing=true;s.onended=()=>{playing=false;add('','Respuesta emitida por pitidos');setTimeout(res,300)};s.start();
+})}
+async function loadList(){try{$('list').value=(await(await fetch('/lista')).json()).lista}catch(e){$('list').value='No disponible'}}
+loadList();
+$('copyList').onclick=async()=>{await loadList();try{await navigator.clipboard.writeText($('list').value);$('copyList').textContent='Copiada'}catch(e){$('list').select()}setTimeout(()=>$('copyList').textContent='Copiar lista',1500)};
+$('show').onclick=async()=>{const c=$('code');if(!c.hidden){c.hidden=true;$('show').textContent='Mostrar código';return}
+  try{c.textContent=(await(await fetch('/codigo')).json()).codigo;c.hidden=false;$('show').textContent='Ocultar'}catch(e){c.textContent='No disponible';c.hidden=false}};
+}
+</script>
+</body>
+</html>
