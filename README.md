@@ -1,12 +1,65 @@
 # Susurro
 
-Controla tu ordenador desde el móvil con pitidos cifrados. No necesita red Wi-Fi, Bluetooth ni emparejar dispositivos: solo sonido.
+Dos herramientas independientes en una app:
 
-Escribes, dictas o pulsas un botón guardado en el móvil → el móvil lo convierte en pitidos cifrados (protocolo [ggwave](https://github.com/ggerganov/ggwave)) → el ordenador los oye y ejecuta la acción, o escribe el texto donde tengas el cursor.
+1. **Control por pitidos** — controla tu ordenador desde el móvil con audio cifrado (ggwave). Sin Wi-Fi, sin Bluetooth, sin emparejar dispositivos: solo sonido.
+2. **Mensajes ocultos en imágenes** — esconde texto cifrado dentro de fotos de aspecto completamente normal. La imagen se envía por cualquier canal y solo quien tenga la clave puede leerla.
 
 ---
 
-## El conjunto: tres piezas
+## Mensajes ocultos en imágenes
+
+La pestaña **Foto** es un canal de comunicación encubierto: el mensaje viaja dentro de una imagen corriente, incrustado como variaciones de brillo imperceptibles en píxeles concretos. Para quien lo vea sin la clave no hay nada que descifrar, ni siquiera nada que sospechar — es una foto normal.
+
+### Cómo funciona
+
+```
+Emisor (tú)                              Receptor
+──────────────────────                   ──────────────────────
+Escribe el mensaje                       Recibe la foto
+       │                                        │
+       ▼                                        ▼
+Se cifra con tu clave              Abre la foto en Susurro
+       │                                        │
+       ▼                                        ▼
+Se incrusta en los píxeles         La app extrae y descifra
+de la imagen de fondo                   el mensaje
+       │
+       ▼
+Compartes la foto por
+WhatsApp, Telegram, email…
+parece una foto normal
+```
+
+### Usar la pestaña Foto
+
+**Ocultar un mensaje:**
+1. Pestaña **Foto** → escribe el texto (hasta 300 caracteres).
+2. Pulsa **★ Generar imagen** → obtienes una foto con el mensaje incrustado.
+3. Descárgala (⬇) o compártela directamente desde el botón Compartir.
+
+**Leer un mensaje recibido:**
+1. Pestaña **Foto** → pulsa **Abrir imagen…** y selecciona la foto recibida.
+2. Si tienes la misma clave de fotos, el mensaje aparece descifrado. Si no: nada.
+
+### Por qué es seguro
+
+- **Sin la clave no hay mensaje.** No solo es ilegible; es indetectable. Los píxeles modificados son indistinguibles del ruido natural de la imagen.
+- **La clave nunca viaja.** Se queda en cada dispositivo. La foto que mandas no lleva rastro de ella.
+- **Canal agnóstico.** La foto funciona igual enviada por WhatsApp, Telegram, email, AirDrop o subida a cualquier red social que no recomprima agresivamente la imagen.
+- **Clave independiente.** La clave de fotos es distinta del código de emparejamiento con el PC. Puedes compartirla con quien quieras sin darle control sobre tu ordenador.
+
+### Configurar la clave de fotos
+
+Ajustes → **Clave fotos** → escribe una frase o contraseña → Guardar. Quien quiera leer tus imágenes necesita escribir exactamente la misma clave en su app. La imagen de fondo viene cifrada dentro del propio HTML; no hace falta ningún archivo extra.
+
+---
+
+## Control del PC por pitidos
+
+Escribe, dicta o pulsas un botón → el móvil lo convierte en pitidos cifrados → el ordenador los oye y ejecuta la acción, o escribe el texto donde tengas el cursor.
+
+### El conjunto: tres piezas
 
 ```
    MÓVIL                          ORDENADOR
@@ -23,70 +76,35 @@ Escribes, dictas o pulsas un botón guardado en el móvil → el móvil lo convi
                                 └─────────────────────────────────┘
 ```
 
-| Archivo | Dónde vive | Qué hace |
-|---------|-----------|---------|
-| `index.html` + iconos + `manifest.webmanifest` | **Este repo** — instala en el móvil como PWA | El mando: 4 pestañas (Comandos, Escribir, Foto, Ajustes) |
-| `ggwave.js` | **Este repo** — lo usan ambas páginas | Biblioteca de codificación/decodificación de audio |
-| `oido.html` | **Este repo** | La ventana de escucha del PC. La abre `susurro.py` |
-| `susurro.py` | **Este repo** | El servidor local del PC. Punto de entrada |
+| Archivo | Qué hace |
+|---------|---------|
+| `index.html` + iconos + `manifest.webmanifest` | La PWA del móvil: Comandos, Escribir, Foto, Ajustes |
+| `ggwave.js` | Biblioteca de codificación/decodificación de audio (usada por móvil y PC) |
+| `oido.html` | Ventana de escucha del PC. La abre `susurro.py` automáticamente |
+| `susurro.py` | Servidor local del PC. Punto de entrada |
 
----
+### Instalación rápida
 
-## Instalación rápida
-
-### PC (una sola vez)
-
+**PC (una sola vez):**
 ```bash
-# Solo necesitas Python 3.8+, sin paquetes externos
-python susurro.py
+python susurro.py   # Python 3.8+, sin paquetes externos
 ```
+Se abre «Oído del PC» en Chrome/Edge/Brave con el micrófono activo. Minimízala, no la cierres.
 
-Se abre automáticamente «Oído del PC» en una ventana de Chrome/Edge/Brave con el micrófono ya activo. Minimízala; no la cierres. Si no tiene Chrome/Edge/Brave, se abre tu navegador normal y tendrás que pulsar «Empezar a escuchar» tú.
-
-La primera vez crea `susurro.json` con una clave aleatoria y la carpeta `ahk/` con ejemplos de AutoHotkey.
-
-### Móvil
-
-1. Abre `https://joniturburyzen.github.io/ggWAVE/` en Chrome (Android) o Safari (iPhone) y añade a la pantalla de inicio como app.  
-2. Ve a **Ajustes** e introduce el código que muestra el programa (`python susurro.py codigo`).  
+**Móvil:**
+1. Abre `https://joniturburyzen.github.io/ggWAVE/` en Chrome (Android) o Safari (iPhone) → añade a inicio como app.
+2. Ajustes → introduce el código (`python susurro.py codigo`).
 3. Pulsa **Probar enlace** → el PC responde «pong».
-
----
-
-## Uso
 
 ### Pestaña Escribir
 
-Escribe o dicta (🎙) un texto → **Sonar**. El PC lo escribe donde tengas el cursor, en cualquier programa. Los textos largos se envían en trozos y se reensamblan en orden (~27 caracteres por segundo en «Audible rapidísimo»).
+Escribe o dicta (🎙) → **Sonar**. El PC lo escribe donde tengas el cursor. Textos largos se envían en trozos (~27 caracteres/segundo en «Audible rapidísimo»).
 
 ### Pestaña Comandos
 
-Botones con tus acciones. Se importan desde el PC: en «Oído del PC» pulsa «Copiar lista» → pégala en Ajustes → Importar lista.
+Botones con tus acciones. Desde «Oído del PC» pulsa «Copiar lista» → pégala en Ajustes → Importar lista.
 
-### Pestaña Foto
-
-Canal de esteganografía: oculta mensajes dentro de imágenes sin que se note a simple vista.
-
-**Ocultar un mensaje:**
-1. Escribe el texto (hasta 300 caracteres) en el campo de la pestaña Foto.
-2. Pulsa **★ Generar imagen** → el mensaje se cifra con tu clave de fotos y se incrusta como variaciones de brillo en píxeles concretos de la imagen de fondo. Sin la clave no se puede leer ni saber dónde mirar.
-3. Descarga la imagen (⬇) o compártela directamente.
-
-**Leer un mensaje recibido:**
-1. Pulsa **Abrir imagen…** y selecciona la foto recibida.
-2. Si tienes la misma clave de fotos, el mensaje aparece descifrado. Si no, nada.
-
-**Clave de fotos:** se configura en Ajustes → Clave fotos, independiente del código de emparejamiento. Cámbiala cuando quieras sin volver a emparejar el PC.
-
-La imagen de fondo viene cifrada dentro del propio HTML; no hace falta ningún archivo extra.
-
-### Pestaña Ajustes
-
-Código de emparejamiento, protocolo de audio (audible / ultrasonido) y gestión de la lista de comandos.
-
----
-
-## Comandos de serie
+### Comandos de serie
 
 | Identificador | Qué hace | Código calculadora |
 |---|---|---|
@@ -101,11 +119,9 @@ Código de emparejamiento, protocolo de audio (audible / ultrasonido) y gestión
 | `escribir` | Escribe el texto en el cursor | — |
 | `claude` | Pregunta a Claude Code y responde por pitidos | — |
 
----
+### Comandos con AutoHotkey (Windows)
 
-## Comandos con AutoHotkey (Windows)
-
-Cada `.ahk` en la carpeta `ahk/` es un comando. El nombre del archivo es el identificador:
+Cada `.ahk` en la carpeta `ahk/` es un comando automático. El nombre del archivo es el identificador:
 
 ```autohotkey
 ; Susurro: Música play/pausa
@@ -115,13 +131,9 @@ Cada `.ahk` en la carpeta `ahk/` es un comando. El nombre del archivo es el iden
 Send "{Media_Play_Pause}"
 ```
 
-`Susurro:` → etiqueta del botón · `codigo:` → número para la calculadora · `frases:` → palabras alternativas que lo activan. No hace falta reiniciar nada; `susurro.py` los detecta en caliente.
+`Susurro:` → etiqueta · `codigo:` → número para la calculadora · `frases:` → sinónimos. Se detectan en caliente, sin reiniciar.
 
----
-
-## Integración con Claude Code
-
-Para que el PC te avise al móvil cuando Claude termina una tarea, añade en `~/.claude/settings.json`:
+### Integración con Claude Code
 
 ```json
 {
@@ -135,23 +147,24 @@ Para que el PC te avise al móvil cuando Claude termina una tarea, añade en `~/
 
 ## Seguridad
 
-**Protege:**
-- El contenido va cifrado con HMAC-SHA256; quien grabe los pitidos no entiende nada.
+**Canal de audio:**
+- Contenido cifrado con HMAC-SHA256; los pitidos grabados son inútiles sin la clave.
 - Los mensajes caducan en 90 segundos y no se aceptan dos veces (anti-replay).
-- El PC solo ejecuta comandos de tu lista; cualquier otro texto lo escribe, nunca lo ejecuta como código.
+- El servidor escucha solo en `127.0.0.1`; no es accesible desde la red.
 
-**No protege:**
-- Que se note que suenan pitidos (el ultrasonido reduce esto).
-- Que alguien con acceso físico al móvil o al PC lea la clave.
-- Una repetición justo al reiniciar el programa (ventana pequeña).
+**Canal de imágenes:**
+- El mensaje es indetectable sin la clave: no hay cabecera, firma ni metadato que delate que la imagen lleva algo.
+- La clave nunca sale del dispositivo; la foto que compartes no la contiene.
 
-La clave se genera localmente y nunca sale del PC. Guárdala como una contraseña.
+**Límites de ambos canales:**
+- No protegen frente a quien tenga acceso físico al móvil o al PC.
+- El cifrado es una construcción propia sobre HMAC-SHA256, no auditada por terceros.
 
 ---
 
 ## Requisitos
 
-- **PC:** Python 3.8+ (sin dependencias externas) · Chrome, Edge o Brave para la ventana de escucha
-- **Móvil:** Chrome (Android) o Safari (iOS) para instalar la PWA
-- **Windows (comandos AHK):** AutoHotkey v2
-- **Linux (escribir en cursor):** `xdotool`
+- **PC:** Python 3.8+ · Chrome, Edge o Brave
+- **Móvil:** Chrome (Android) o Safari (iOS)
+- **Comandos AHK (Windows):** AutoHotkey v2
+- **Escribir en cursor (Linux):** `xdotool`
