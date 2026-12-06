@@ -65,7 +65,20 @@ Botones con tus acciones. Se importan desde el PC: en «Oído del PC» pulsa «C
 
 ### Pestaña Foto
 
-Canal de esteganografía: oculta mensajes dentro de fotos. Requiere configurar una clave de fotos en Ajustes.
+Canal de esteganografía: oculta mensajes dentro de imágenes sin que se note a simple vista.
+
+**Ocultar un mensaje:**
+1. Escribe el texto (hasta 300 caracteres) en el campo de la pestaña Foto.
+2. Pulsa **★ Generar imagen** → el mensaje se cifra con tu clave de fotos y se incrusta como variaciones de brillo en píxeles concretos de la imagen de fondo. Sin la clave no se puede leer ni saber dónde mirar.
+3. Descarga la imagen (⬇) o compártela directamente.
+
+**Leer un mensaje recibido:**
+1. Pulsa **Abrir imagen…** y selecciona la foto recibida.
+2. Si tienes la misma clave de fotos, el mensaje aparece descifrado. Si no, nada.
+
+**Clave de fotos:** se configura en Ajustes → Clave fotos, independiente del código de emparejamiento. Cámbiala cuando quieras sin volver a emparejar el PC.
+
+La imagen de fondo viene cifrada dentro del propio HTML; no hace falta ningún archivo extra.
 
 ### Pestaña Ajustes
 
